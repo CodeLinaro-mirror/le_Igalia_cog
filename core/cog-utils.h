@@ -28,6 +28,10 @@ char* cog_uri_guess_from_user_input (const char *uri_like,
                                      GError    **error);
 
 GOptionEntry* cog_option_entries_from_class (GObjectClass *klass);
+
+void
+cog_key_file_parse_params_string(GKeyFile *key_file, const char *group_name, const char *params_string);
+
 gboolean
 cog_apply_properties_from_key_file(GObject *object, GKeyFile *key_file, const char *group_name, GError **error);
 
