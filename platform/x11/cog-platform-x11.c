@@ -255,14 +255,16 @@ xcb_handle_axis(xcb_button_press_event_t *event, const int16_t axis_delta[2])
 }
 
 static void
-xcb_handle_button_press (xcb_button_press_event_t *event)
+xcb_handle_button_press(xcb_button_press_event_t *event)
 {
+    /* clang-format off */
     static const int16_t axis_delta[4][2] = {
-        {   0, -20 },
-        {   0,  20 },
-        { -20,   0 },
-        {  20,   0 },
+        {    0,  100 },
+        {    0, -100 },
+        {  100,    0 },
+        { -100,    0 },
     };
+    /* clang-format on */
 
     switch (event->detail) {
     case 1:

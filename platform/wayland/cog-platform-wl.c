@@ -984,13 +984,13 @@ pointer_on_axis (void* data,
     if (axis == WL_POINTER_AXIS_VERTICAL_SCROLL) {
         wl_data.axis.has_delta = true;
         wl_data.axis.time = time;
-        wl_data.axis.y_delta += value;
+        wl_data.axis.y_delta += value * 5;
     }
 
     if (axis == WL_POINTER_AXIS_HORIZONTAL_SCROLL) {
         wl_data.axis.has_delta = true;
         wl_data.axis.time = time;
-        wl_data.axis.x_delta += value;
+        wl_data.axis.x_delta += value * 5;
     }
 
     if (!pointer_uses_frame_event(pointer))
