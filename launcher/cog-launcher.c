@@ -274,29 +274,14 @@ cog_launcher_create_view(CogLauncher *self, CogShell *shell)
         webkit_web_context_set_cache_model(web_context, WEBKIT_CACHE_MODEL_DOCUMENT_VIEWER);
     }
 
-    WebKitWebViewBackend *view_backend = NULL;
-
-    // Try to load the platform plug-in specified in the command line.
     CogPlatform *platform = platform_setup(self);
-    if (platform) {
-        g_autoptr(GError) error = NULL;
-        view_backend = cog_platform_get_view_backend(platform, NULL, &error);
-        if (!view_backend) {
-            g_assert(error);
-            g_warning("Failed to get platform's view backend: %s", error->message);
-        }
-    }
+    if (!platform)
+        g_error("Could not choose a platform plug-in.");
 
-    // If the platform plug-in failed, try the default WPE backend.
-    if (!view_backend) {
-        g_debug("Instantiating default WPE backend as fall-back.");
-        view_backend = webkit_web_view_backend_new(wpe_view_backend_create(), NULL, NULL);
-    }
-
-    // At this point, either the platform plug-in or the default WPE backend
-    // must have succeeded in providing a WebKitWebViewBackend* instance.
+    GError               *error;
+    WebKitWebViewBackend *view_backend = cog_platform_get_view_backend(platform, NULL, &error);
     if (!view_backend)
-        g_error("Could not instantiate any WPE backend.");
+        g_error("Failed to get platform's view backend: %s", error->message);
 
     g_autoptr(WebKitWebView) web_view =
         g_object_new(WEBKIT_TYPE_WEB_VIEW, "settings", cog_shell_get_web_settings(shell), "web-context", web_context,
@@ -314,11 +299,9 @@ cog_launcher_create_view(CogLauncher *self, CogShell *shell)
 
     g_signal_connect(web_view, "create", G_CALLBACK(on_web_view_create), NULL);
 
-    if (platform) {
-        cog_platform_init_web_view(platform, web_view);
-        g_autoptr(WebKitInputMethodContext) im_context = cog_platform_create_im_context(platform);
-        webkit_web_view_set_input_method_context(web_view, im_context);
-    }
+    cog_platform_init_web_view(platform, web_view);
+    g_autoptr(WebKitInputMethodContext) im_context = cog_platform_create_im_context(platform);
+    webkit_web_view_set_input_method_context(web_view, im_context);
 
     if (s_options.background_color != NULL) {
         WebKitColor color;
