@@ -26,6 +26,7 @@ struct _CogWlPlatformClass {
 struct _CogWlPlatform {
     CogPlatform   parent;
     CogWlDisplay *display;
+    CogWlPopup   *popup;
     CogWlView    *view;
     CogWlWindow   window;
 };
@@ -34,7 +35,9 @@ struct _CogWlPlatform {
  * Method declarations.
  */
 
-void cog_wl_platform_popup_create(CogWlPlatform *platform, WebKitOptionMenu *);
+void cog_wl_platform_popup_create(CogWlPlatform *, WebKitOptionMenu *);
+void cog_wl_platform_popup_destroy(CogWlPlatform *);
+void cog_wl_platform_popup_update(CogWlPlatform *);
 
 bool cog_wl_platform_set_fullscreen(CogWlPlatform *platform, bool fullscreen);
 
