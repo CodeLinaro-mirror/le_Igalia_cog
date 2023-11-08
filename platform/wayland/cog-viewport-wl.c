@@ -5,6 +5,7 @@
  * SPDX-License-Identifier: MIT
  */
 
+#include <stdio.h>
 #include <errno.h>
 
 #include "../../core/cog.h"
@@ -22,6 +23,45 @@ static void cog_wl_viewport_dispose(GObject *);
 static void cog_wl_viewport_on_add(CogWlViewport *, CogView *);
 static void destroy_window(CogWlViewport *);
 static void noop();
+
+#if COG_ENABLE_IVI_SHELL
+enum {
+    COG_WL_VIEWPORT_PROP_0,
+    COG_WL_VIEWPORT_PROP_WINDOW_ID,
+    COG_WL_VIEWPORT_N_PROPERTIES,
+};
+
+static GParamSpec *s_viewport_properties[COG_WL_VIEWPORT_N_PROPERTIES] = {
+    NULL,
+};
+
+static void
+cog_wl_viewport_get_property(GObject *object, unsigned prop_id, GValue *value, GParamSpec *pspec)
+{
+    CogWlViewport *self = COG_WL_VIEWPORT(object);
+    switch (prop_id) {
+    case COG_WL_VIEWPORT_PROP_WINDOW_ID:
+        g_value_set_uint(value, self->window_id);
+        break;
+    default:
+        G_OBJECT_WARN_INVALID_PROPERTY_ID(object, prop_id, pspec);
+    }
+}
+
+static void
+cog_wl_viewport_set_property(GObject *object, unsigned prop_id, const GValue *value, GParamSpec *pspec)
+{
+    CogWlViewport *self = COG_WL_VIEWPORT(object);
+    switch (prop_id) {
+    case COG_WL_VIEWPORT_PROP_WINDOW_ID:
+        self->window_id = g_value_get_uint(value);
+        cog_wl_viewport_set_id(self, self->window_id);
+        break;
+    default:
+        G_OBJECT_WARN_INVALID_PROPERTY_ID(object, prop_id, pspec);
+    }
+}
+#endif /* COG_ENABLE_IVI_SHELL */
 
 #if COG_ENABLE_WESTON_DIRECT_DISPLAY
 static void
@@ -41,6 +81,10 @@ destroy_video_surface(gpointer data)
 static void
 destroy_window(CogWlViewport *viewport)
 {
+#if COG_ENABLE_IVI_SHELL
+    fprintf(stderr, "XXX COG VIEWPORT - destroy_window\n");
+    g_clear_pointer(&viewport->window.ivi_surface, ivi_surface_destroy);
+#endif /* COG_ENABLE_IVI_SHELL */
     g_clear_pointer(&viewport->window.xdg_toplevel, xdg_toplevel_destroy);
     g_clear_pointer(&viewport->window.xdg_surface, xdg_surface_destroy);
     g_clear_pointer(&viewport->window.shell_surface, wl_shell_surface_destroy);
@@ -92,6 +136,7 @@ shell_surface_on_configure(void                    *data,
                            int32_t                  width,
                            int32_t                  height)
 {
+    fprintf(stderr, "XXX COG VIEWPORT - shell_surface_on_configure\n");
     CogWlViewport *viewport = data;
 
     cog_wl_viewport_configure_geometry(viewport, width, height);
@@ -107,6 +152,7 @@ static const struct wl_shell_surface_listener shell_surface_listener = {
 static void
 surface_on_enter(void *data, struct wl_surface *surface, struct wl_output *output)
 {
+    fprintf(stderr, "XXX COG VIEWPORT - surface_on_enter\n");
     CogWlViewport *viewport = data;
     CogWlPlatform *platform = (CogWlPlatform *) cog_platform_get();
     CogWlDisplay  *display = platform->display;
@@ -187,6 +233,16 @@ cog_wl_viewport_class_init(CogWlViewportClass *klass)
 {
     GObjectClass *object_class = G_OBJECT_CLASS(klass);
     object_class->dispose = cog_wl_viewport_dispose;
+#if COG_ENABLE_IVI_SHELL
+    object_class->get_property = cog_wl_viewport_get_property;
+    object_class->set_property = cog_wl_viewport_set_property;
+
+    s_viewport_properties[COG_WL_VIEWPORT_PROP_WINDOW_ID] =
+        g_param_spec_uint("window-id", "Window identifier", "Window identifier for the view", 0, UINT32_MAX, 0,
+                          G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+
+    g_object_class_install_properties(object_class, COG_WL_VIEWPORT_N_PROPERTIES, s_viewport_properties);
+#endif /* COG_ENABLE_IVI_SHELL */
 }
 
 static void
@@ -218,6 +274,7 @@ cog_wl_viewport_class_finalize(CogWlViewportClass *klass G_GNUC_UNUSED)
 static void
 cog_wl_viewport_dispose(GObject *object)
 {
+    fprintf(stderr, "XXX COG VIEWPORT - cog_wl_viewport_dispose : viewport: %p\n", object);
     destroy_window(COG_WL_VIEWPORT(object));
 
     G_OBJECT_CLASS(cog_wl_viewport_parent_class)->dispose(object);
@@ -230,8 +287,10 @@ cog_wl_viewport_dispose(GObject *object)
 void
 cog_wl_viewport_configure_geometry(CogWlViewport *viewport, int32_t width, int32_t height)
 {
+    fprintf(stderr, "XXX COG WL_VIEWPORT cog_wl_viewport_configure_geometry 1 of 2 - viewport: %p width: %d height: %d \n", viewport, width, height);
     g_return_if_fail(width > 0);
     g_return_if_fail(height > 0);
+    fprintf(stderr, "XXX COG WL_VIEWPORT cog_wl_viewport_configure_geometry 2 of 2 - viewport: %p width: %d height: %d \n", viewport, width, height);
 
     if (viewport->window.width != width || viewport->window.height != height) {
         g_debug("Configuring new size: %" PRId32 "x%" PRId32, width, height);
@@ -245,12 +304,14 @@ cog_wl_viewport_configure_geometry(CogWlViewport *viewport, int32_t width, int32
 gboolean
 cog_wl_viewport_create_window(CogWlViewport *viewport, GError **error)
 {
+    fprintf(stderr, "XXX COG VIEWPORT - cog_wl_viewport_create_window\n");
     g_debug("Creating Wayland surface...");
 
     CogWlPlatform *platform = COG_WL_PLATFORM(cog_platform_get());
     CogWlDisplay  *display = platform->display;
 
     viewport->window.wl_surface = cog_wl_compositor_create_surface(display->compositor, viewport);
+    fprintf(stderr, "XXX COG VIEWPORT - cog_wl_viewport_create_window platform: %p viewport: %p wl_surface: %p\n", platform, viewport, viewport->window.wl_surface);
 
 #if COG_ENABLE_WESTON_DIRECT_DISPLAY
     viewport->window.video_surfaces = g_hash_table_new_full(g_direct_hash, g_direct_equal, NULL, destroy_video_surface);
@@ -258,7 +319,15 @@ cog_wl_viewport_create_window(CogWlViewport *viewport, GError **error)
 
     wl_surface_add_listener(viewport->window.wl_surface, &surface_listener, viewport);
 
+#if COG_ENABLE_IVI_SHELL
+    if (display->ivi_application) {
+        /* Do nothing, .ivi_surface is created when setting an ID. */
+        // cog_wl_viewport_configure_geometry(viewport, 200, 200);
+        // wl_surface_commit(viewport->window.wl_surface);
+    } else if (display->xdg_shell != NULL) {
+#else
     if (display->xdg_shell != NULL) {
+#endif /* COG_ENABLE_IVI_SHELL */
         viewport->window.xdg_surface = xdg_wm_base_get_xdg_surface(display->xdg_shell, viewport->window.wl_surface);
         g_assert(viewport->window.xdg_surface);
 
@@ -388,6 +457,12 @@ cog_wl_viewport_exit_fullscreen(CogWlViewport *viewport)
 static void
 cog_wl_viewport_on_add(CogWlViewport *viewport G_GNUC_UNUSED, CogView *view)
 {
+    struct wpe_view_backend *backend = cog_view_get_backend(view);
+    fprintf(stderr, "XXXXX %s: JJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJ Visible view 2 view: %p backend: %p.", G_STRFUNC, view, backend);
+    // wpe_view_backend_add_activity_state(backend, wpe_view_activity_state_visible);
+    // // wpe_view_backend_add_activity_state(backend, wpe_view_activity_state_in_window);
+    // wpe_view_backend_add_activity_state(backend, wpe_view_activity_state_focused);
+
     cog_wl_view_resize((CogWlView *) view);
 }
 
@@ -425,6 +500,89 @@ cog_wl_viewport_set_fullscreen(CogWlViewport *viewport, bool fullscreen)
 
     return true;
 }
+
+#if COG_ENABLE_IVI_SHELL
+static void
+cog_wl_viewport_ivi_surface_on_configure(void                       *data,
+                                         struct ivi_surface *surface G_GNUC_UNUSED,
+                                         int32_t                     width,
+                                         int32_t                     height)
+{
+    fprintf(stderr, "BEGIN New ivi_surface configuration: viewport: %p (%" PRIi32 ", %" PRIi32 ")\n", data, width, height);
+    g_assert(COG_IS_VIEWPORT(data));
+    CogWlViewport *viewport = data;
+    g_assert(viewport->window.ivi_surface == surface);
+
+    cog_wl_viewport_configure_geometry(viewport, width, height);
+
+    fprintf(stderr, "END New ivi_surface configuration: viewport: %p (%" PRIi32 ", %" PRIi32 ")\n", viewport, width, height);
+    g_debug("New ivi_surface configuration: (%" PRIi32 ", %" PRIi32 ")", width, height);
+}
+
+void
+cog_wl_viewport_set_id(CogWlViewport *viewport, uint32_t id)
+{
+    fprintf(stderr, "XXX cog_wl_viewport_set_id viewport: %p id: %d\n", viewport, id);
+    g_return_if_fail(viewport);
+
+    CogWlPlatform *platform = (CogWlPlatform *) cog_platform_get();
+    CogWlDisplay  *display = platform->display;
+
+    if (display->ivi_application) {
+        fprintf(stderr, "XXX cog_wl_viewport_set_id viewport: %p id: %d inside if (display->ivi_application)\n", viewport, id);
+        if (viewport->window.surface_id == id)
+            return;
+
+        fprintf(stderr, "XXX cog_wl_viewport_set_id viewport: %p id: %d 22222222222 \n", viewport, id);
+        g_clear_pointer(&viewport->window.ivi_surface, ivi_surface_destroy);
+        viewport->window.surface_id = id;
+
+        /*
+         * For the invalid identifier, do not re-create the ivi_surface and
+         * return early i.e. disable assigning a role to the Wayland surface.
+         */
+        if (viewport->window.surface_id == 0)
+            return;
+
+        fprintf(stderr, "XXX cog_wl_viewport_set_id viewport: %p id: %d 33333333333 viewport->window.surface_id: %d viewport->window.wl_surface: %p  ivi_application_surface_create\n", viewport, id, viewport->window.surface_id, viewport->window.wl_surface);
+        viewport->window.ivi_surface = ivi_application_surface_create(display->ivi_application,
+                                                                      viewport->window.surface_id,
+                                                                      viewport->window.wl_surface);
+        fprintf(stderr, "XXX cog_wl_viewport_set_id viewport: %p id: %d 33333333333 viewport->window.surface_id: %d viewport->window.wl_surface: %p viewport->window.ivi_surface: %p\n", viewport, id, viewport->window.surface_id, viewport->window.wl_surface, viewport->window.ivi_surface);
+
+        static const struct ivi_surface_listener listener = {
+            .configure = cog_wl_viewport_ivi_surface_on_configure,
+        };
+        ivi_surface_add_listener(viewport->window.ivi_surface, &listener, viewport);
+
+        return;
+    }
+
+    static bool warned = false;
+    if (!warned) {
+        warned = true;
+        g_warning("No available shell capable of using window identifiers.");
+    }
+}
+
+uint32_t
+cog_wl_viewport_get_id(const CogWlViewport *viewport)
+{
+    g_return_val_if_fail(viewport, 0);
+
+    CogWlPlatform *platform = (CogWlPlatform *) cog_platform_get();
+    CogWlDisplay  *display = platform->display;
+    if (display->ivi_application)
+        return viewport->window.surface_id;
+
+    static bool warned = false;
+    if (!warned) {
+        warned = true;
+        g_warning("No available shell capable of using window identifiers.");
+    }
+    return 0;
+}
+#endif /* COG_ENABLE_IVI_SHELL */
 
 /*
  * CogWlViewport register type method.

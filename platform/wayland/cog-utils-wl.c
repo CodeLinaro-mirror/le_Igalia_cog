@@ -9,6 +9,7 @@
 #include "../../core/cog.h"
 
 #include <errno.h>
+#include <stdio.h>
 #include <locale.h>
 #include <wayland-client.h>
 #ifdef COG_USE_WAYLAND_CURSOR
@@ -50,14 +51,20 @@ wl_src_prepare(GSource *base, gint *timeout)
 static gboolean
 wl_src_check(GSource *base)
 {
+    // fprintf(stderr, "XXX COG UTILS - wl_src_check xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\n");
     struct wl_event_source *src = (struct wl_event_source *) base;
 
     if (src->pfd.revents & G_IO_IN) {
-        if (wl_display_read_events(src->display) < 0)
+        // fprintf(stderr, "XXX COG UTILS - wl_src_check xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx 1.1 \n");
+        if (wl_display_read_events(src->display) < 0) {
+            // fprintf(stderr, "XXX COG UTILS - wl_src_check xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx end false \n");
             return false;
+        }
+        // fprintf(stderr, "XXX COG UTILS - wl_src_check xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx 1.1.end \n");
         return true;
     } else {
         wl_display_cancel_read(src->display);
+        // fprintf(stderr, "XXX COG UTILS - wl_src_check xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx 2.end \n");
         return false;
     }
 }
@@ -65,18 +72,24 @@ wl_src_check(GSource *base)
 static gboolean
 wl_src_dispatch(GSource *base, GSourceFunc callback, gpointer user_data)
 {
+    // fprintf(stderr, "XXX COG UTILS - wl_src_dispatch xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\n");
     struct wl_event_source *src = (struct wl_event_source *) base;
 
     if (src->pfd.revents & G_IO_IN) {
-        if (wl_display_dispatch_pending(src->display) < 0)
+        if (wl_display_dispatch_pending(src->display) < 0) 
+        {
+            // fprintf(stderr, "XXX COG UTILS - wl_src_dispatch xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx END 1\n");
             return false;
+        }
     }
 
     if (src->pfd.revents & (G_IO_ERR | G_IO_HUP))
-        return false;
+    {    // fprintf(stderr, "XXX COG UTILS - wl_src_dispatch xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx END 2\n");
+        return false; }
 
     src->pfd.revents = 0;
 
+    // fprintf(stderr, "XXX COG UTILS - wl_src_dispatch xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx END 3\n");
     return true;
 }
 
@@ -158,6 +171,10 @@ cog_wl_display_destroy(CogWlDisplay *display)
 {
     g_clear_pointer(&display->event_src, g_source_destroy);
 
+#if COG_ENABLE_IVI_SHELL
+    if (display->ivi_application != NULL)
+        ivi_application_destroy(display->ivi_application);
+#endif /* COG_ENABLE_IVI_SHELL */
     if (display->xdg_shell != NULL)
         xdg_wm_base_destroy(display->xdg_shell);
     if (display->fshell != NULL)

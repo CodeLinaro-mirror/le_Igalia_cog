@@ -5,6 +5,7 @@
  * SPDX-License-Identifier: MIT
  */
 
+#include <stdio.h>
 #include "cog-shell.h"
 
 #include "cog-view.h"
@@ -735,6 +736,8 @@ cog_shell_shutdown (CogShell *shell)
 CogViewport *
 cog_shell_get_viewport(CogShell *shell)
 {
+    fprintf(stderr, "XXX cog_shell_get_viewport() - No expected\n");
+    // g_assert(false);
     CogViewport *viewport = cog_shell_viewport_lookup(shell, COG_VIEWPORT_DEFAULT);
 
     // Create and add the default viewport if this doesn't exist already

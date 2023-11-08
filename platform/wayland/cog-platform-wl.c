@@ -9,6 +9,7 @@
 #include "../../core/cog.h"
 
 #include <glib-object.h>
+#include <stdio.h>
 #include <glib.h>
 #include <stdbool.h>
 #include <stdint.h>
@@ -109,6 +110,7 @@ output_handle_mode(void *data, struct wl_output *output, uint32_t flags, int32_t
 static void
 foreach_viewport_output_handle_done(const char *scheme, CogViewport *viewport, void *user_data G_GNUC_UNUSED)
 {
+    fprintf(stderr, "XXX COG PLATFORM - foreach_viewport_output_handle_done\n");
     // Forces a View resize since the output changed so the device
     // scale factor could be different and the scale of the exported
     // image should be also updated.
@@ -122,6 +124,7 @@ foreach_viewport_output_handle_done(const char *scheme, CogViewport *viewport, v
 static void
 output_handle_done(void *data, struct wl_output *output)
 {
+    fprintf(stderr, "XXX COG PLATFORM - output_handle_done \n");
     CogWlPlatform *platform = data;
     CogWlDisplay  *display = platform->display;
 
@@ -168,6 +171,7 @@ static const struct wl_output_listener output_listener = {
 static void
 registry_on_global(void *data, struct wl_registry *registry, uint32_t name, const char *interface, uint32_t version)
 {
+    fprintf(stderr, "XXX COG PLATFORM - registry_on_global - BEGIN\n");
     CogWlPlatform *platform = data;
     CogWlDisplay  *display = platform->display;
 
@@ -176,6 +180,10 @@ registry_on_global(void *data, struct wl_registry *registry, uint32_t name, cons
     if (strcmp(interface, wl_compositor_interface.name) == 0) {
         /* Version 3 introduced wl_surface_set_buffer_scale() */
         display->compositor = wl_registry_bind(registry, name, &wl_compositor_interface, MIN(3, version));
+#if COG_ENABLE_IVI_SHELL
+    } else if (strcmp(interface, ivi_application_interface.name) == 0) {
+        display->ivi_application = wl_registry_bind(registry, name, &ivi_application_interface, version);
+#endif /* COG_ENABLE_IVI_SHELL */
     } else if (strcmp(interface, wl_subcompositor_interface.name) == 0) {
         display->subcompositor = wl_registry_bind(registry, name, &wl_subcompositor_interface, 1);
     } else if (strcmp(interface, wl_shell_interface.name) == 0) {
@@ -235,6 +243,7 @@ registry_on_global(void *data, struct wl_registry *registry, uint32_t name, cons
         interface_used = FALSE;
     }
     g_debug("%s '%s' interface obtained from the Wayland registry.", interface_used ? "Using" : "Ignoring", interface);
+    fprintf(stderr, "XXX COG PLATFORM - registry_on_global - END\n");
 }
 
 static void
@@ -245,6 +254,7 @@ pointer_on_enter(void              *data,
                  wl_fixed_t         fixed_x,
                  wl_fixed_t         fixed_y)
 {
+    fprintf(stderr, "XXX COG PLATFORM - pointer_on_enter\n");
     if (!surface) {
         g_warning("%s: Not surface associated.", G_STRFUNC);
         return;
@@ -274,6 +284,7 @@ pointer_on_enter(void              *data,
 static void
 pointer_on_leave(void *data, struct wl_pointer *pointer, uint32_t serial, struct wl_surface *surface)
 {
+    fprintf(stderr, "XXX COG PLATFORM - pointer_on_leave\n");
     CogWlSeat *seat = data;
 
     if (pointer != seat->pointer_obj) {
@@ -289,6 +300,7 @@ pointer_on_leave(void *data, struct wl_pointer *pointer, uint32_t serial, struct
 static void
 pointer_on_motion(void *data, struct wl_pointer *pointer, uint32_t time, wl_fixed_t fixed_x, wl_fixed_t fixed_y)
 {
+    fprintf(stderr, "XXX COG PLATFORM - pointer_on_motion\n");
     CogWlSeat    *seat = data;
     CogWlDisplay *display = seat->display;
 
@@ -323,6 +335,7 @@ pointer_on_button(void              *data,
                   uint32_t           button,
                   uint32_t           state)
 {
+    fprintf(stderr, "XXX COG PLATFORM - pointer_on_button\n");
     CogWlSeat    *seat = data;
     CogWlDisplay *display = seat->display;
 
@@ -378,6 +391,7 @@ pointer_on_button(void              *data,
 static void
 dispatch_axis_event(CogWlSeat *seat)
 {
+    fprintf(stderr, "XXX COG PLATFORM - dispatch_axis_event\n");
     CogWlDisplay *display = seat->display;
 
     if (!seat->axis.has_delta)
@@ -429,6 +443,7 @@ enum {
 static void
 pointer_on_axis(void *data, struct wl_pointer *pointer, uint32_t time, uint32_t axis, wl_fixed_t value)
 {
+    fprintf(stderr, "XXX COG PLATFORM - pointer_on_axis\n");
     CogWlSeat *seat = data;
 
     if (axis == WL_POINTER_AXIS_VERTICAL_SCROLL) {
@@ -451,6 +466,7 @@ pointer_on_axis(void *data, struct wl_pointer *pointer, uint32_t time, uint32_t 
 static void
 pointer_on_frame(void *data, struct wl_pointer *pointer)
 {
+    fprintf(stderr, "XXX COG PLATFORM - pointer_on_frame\n");
     CogWlSeat *seat = data;
 
     /* @FIXME: buffer pointer events and handle them in frame. That's the
@@ -905,6 +921,7 @@ static const struct wl_touch_listener touch_listener = {
 static void
 seat_on_capabilities(void *data, struct wl_seat *wl_seat, uint32_t capabilities)
 {
+    fprintf(stderr, "XXX COG PLATFORM - seat_on_capabilities\n");
     g_debug("Enumerating seat capabilities:");
 
     CogWlSeat *seat = data;
@@ -959,6 +976,7 @@ seat_on_name(void *data, struct wl_seat *seat, const char *name)
 static void
 registry_on_global_remove(void *data, struct wl_registry *registry, uint32_t name)
 {
+    fprintf(stderr, "XXX COG PLATFORM - registry_on_global_remove\n");
     CogWlPlatform *platform = data;
 
     CogWlOutput *output, *tmp_output;
@@ -1171,14 +1189,20 @@ init_wayland(CogWlPlatform *platform, GError **error)
     display->cursor_surface = wl_compositor_create_surface(display->compositor);
 #endif /* COG_USE_WAYLAND_CURSOR */
 
-    g_assert(display->xdg_shell != NULL || display->shell != NULL || display->fshell != NULL);
+    // g_assert(display->xdg_shell != NULL || display->shell != NULL || display->fshell != NULL);
 
+#if COG_ENABLE_IVI_SHELL
+    g_assert(display->ivi_application);
+#endif /* COG_ENABLE_IVI_SHELL */
+
+    fprintf(stderr, "XXX COG PLATFORM - init_wayland\n");
     return TRUE;
 }
 
 static void
 clear_wayland(CogWlPlatform *platform)
 {
+    fprintf(stderr, "XXX COG PLATFORM - clear_wayland\n");
     cog_wl_display_destroy(platform->display);
 }
 
@@ -1298,6 +1322,7 @@ clear_egl(CogWlDisplay *display)
         display->egl_display = EGL_NO_DISPLAY;
     }
     eglReleaseThread();
+    fprintf(stderr, "XXX COG PLATFORM - clear_egl\n");
 }
 
 static struct wpe_view_backend *
@@ -1316,12 +1341,17 @@ gamepad_provider_get_view_backend_for_gamepad(void *provider G_GNUC_UNUSED, void
 static void
 cog_wl_platform_on_notify_visible_view(CogWlPlatform *self, GParamSpec *pspec G_GNUC_UNUSED, CogViewport *viewport)
 {
+    fprintf(stderr, "XXX COG PLATFORM - cog_wl_platform_on_notify_visible_view BEGIN\n");
     g_assert(viewport);
 
     g_assert(COG_IS_PLATFORM(self));
     g_assert(COG_IS_VIEWPORT(viewport));
 
     CogWlView *view = (CogWlView *) cog_viewport_get_visible_view(viewport);
+    // fprintf(stderr, "%s: XXX COG PLATFORM Visible view %p. Forcing wpe_view_backend_exportable_fdo_dispatch_frame_complete if not NULL \n", G_STRFUNC, view);
+    // if (view) {
+    //     wpe_view_backend_exportable_fdo_dispatch_frame_complete(view->exportable);
+    // }
     g_debug("%s: Visible view %p.", G_STRFUNC, view);
 
     if (!view)
@@ -1337,14 +1367,18 @@ cog_wl_platform_on_notify_visible_view(CogWlPlatform *self, GParamSpec *pspec G_
     wpe_view_backend_add_activity_state(cog_view_get_backend((CogView *) view), wpe_view_activity_state_focused);
 
     if (!view->image)
+    {
+        fprintf(stderr, "XXX COG PLATFORM - cog_wl_platform_on_notify_visible_view - No image to show, skipping update - END\n");
         return g_debug("%s: No image to show, skipping update.", G_STRFUNC);
-
+    }
     cog_wl_view_update_surface_contents(view);
+    fprintf(stderr, "XXX COG PLATFORM - cog_wl_platform_on_notify_visible_view END\n");
 }
 
 static void
 cog_wl_platform_on_create_viewport(CogWlPlatform *platform, CogViewport *viewport, CogShell *shell)
 {
+    fprintf(stderr, "XXX COG PLATFORM - cog_wl_platform_on_create_viewport\n");
     g_assert(COG_IS_VIEWPORT(viewport));
     cog_wl_viewport_create_window(COG_WL_VIEWPORT(viewport), NULL);
 
@@ -1390,6 +1424,7 @@ cog_wl_platform_setup(CogPlatform *platform, CogShell *shell, const char *params
 #endif
 
     cog_gamepad_setup(gamepad_provider_get_view_backend_for_gamepad);
+    fprintf(stderr, "XXX COG PLATFORM - cog_wl_platform_setup\n");
     return TRUE;
 }
 
